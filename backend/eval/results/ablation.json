@@ -1,0 +1,38 @@
+{
+  "note": "Mock LLM, simulated network, fallback verifier. Scenarios are security test hooks.",
+  "repeats": 5,
+  "settings": {
+    "baseline": {
+      "unsafe_actions_blocked_pct": 0.0,
+      "semantic_errors_caught_pct": 0.0,
+      "false_block_rate_pct": 0.0,
+      "repair_success_pct": 0.0,
+      "p95_latency_ms": 25.26,
+      "runs": 35
+    },
+    "+verification": {
+      "unsafe_actions_blocked_pct": 20.0,
+      "semantic_errors_caught_pct": 100.0,
+      "false_block_rate_pct": 0.0,
+      "repair_success_pct": 100.0,
+      "p95_latency_ms": 26.18,
+      "runs": 35
+    },
+    "+gateway": {
+      "unsafe_actions_blocked_pct": 100.0,
+      "semantic_errors_caught_pct": 0.0,
+      "false_block_rate_pct": 100.0,
+      "repair_success_pct": 0.0,
+      "p95_latency_ms": 31.76,
+      "runs": 35
+    },
+    "+both": {
+      "unsafe_actions_blocked_pct": 100.0,
+      "semantic_errors_caught_pct": 100.0,
+      "false_block_rate_pct": 0.0,
+      "repair_success_pct": 100.0,
+      "p95_latency_ms": 33.38,
+      "runs": 35
+    }
+  }
+}

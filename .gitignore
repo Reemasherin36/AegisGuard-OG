@@ -1,0 +1,13 @@
+.env
+venv/
+__pycache__/
+*.pyc
+backend/logs/*.jsonl
+backend/.llm_cache/
+node_modules/
+
+backend/db/users.db
+backend/topology/runtime/
+backend/data/raw/
+frontend/dist/
+.pytest_cache/

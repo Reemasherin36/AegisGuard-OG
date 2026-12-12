@@ -1,0 +1,14 @@
+fastapi==0.165.2
+uvicorn==0.56.0
+pydantic==2.14.4
+PyYAML==6.0.3
+python-dotenv==1.2.4
+google-genai==3.8.0
+httpx==0.29.0
+pytest==9.2.0
+bcrypt==5.1.0
+PyJWT==2.7.0
+scikit-learn==1.9.1
+pandas==3.0.6
+joblib==1.6.0
+xgboost==3.4.1

@@ -1,0 +1,14 @@
+- id: P0
+  description: Tool must be in the registry
+  tool: "*"
+  registry_only: true
+- id: P1
+  description: No dangerous lines in pushed config
+  tool: push_config
+  device_scope: [as2dept1, as2dist1, as2core1]
+  deny_if: {contains_any: ["permit ip any any", "transport input telnet"]}
+  require: [attestation]
+- id: P2
+  description: Read-only and verify tools stay inside device scope
+  tool: [read_config, verify_config, rollback]
+  device_scope: [as2dept1, as2dist1, as2core1]

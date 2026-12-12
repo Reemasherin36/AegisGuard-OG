@@ -1,0 +1,9 @@
+{
+  "n_rows": 117,
+  "n_source_configs": 13,
+  "note": "Safe = real configs; unsafe = fault-injected copies. GroupKFold by source config.",
+  "roc_auc": {
+    "random_forest": 0.881,
+    "xgboost": 0.874
+  }
+}

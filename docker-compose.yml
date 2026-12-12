@@ -1,0 +1,10 @@
+services:
+  backend:
+    build: .
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes: ["./backend/logs:/app/backend/logs"]
+  # Optional: real Batfish. If the host has little RAM, keep VERIFIER=fallback in .env and remove this.
+  batfish:
+    image: batfish/allinone
+    ports: ["127.0.0.1:9996:9996", "127.0.0.1:9997:9997"]
