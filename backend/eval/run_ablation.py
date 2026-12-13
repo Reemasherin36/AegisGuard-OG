@@ -3,6 +3,7 @@ Run: python -m backend.eval.run_ablation   (uses the mock LLM so it is free and 
 import json, os, statistics, tempfile, time
 from pathlib import Path
 os.environ.setdefault("LLM_PROVIDER", "mock")
+os.environ["MOCK_STREAM_DELAY"] = "0"
 from backend.config import settings
 from backend.core import orchestrator
 from backend.intentguard.fallback_verifier import verify

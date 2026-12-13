@@ -46,3 +46,38 @@ def build_snippet(i: Intent, port_override: int | None = None) -> str:
     if port_override:
         ace = ace.rsplit(" ", 1)[0] + f" {port_override}"
     return f"ip access-list extended {acl_name(i)}\n {ace}\n"
+
+
+PORT_NAMES = {"www": 80, "http": 80, "https": 443, "ssh": 22, "telnet": 23, "domain": 53, "smtp": 25, "ftp": 21,
+              "microsoft-ds": 445, "pop3": 110, "ntp": 123, "snmp": 161}
+
+
+def _net(tok: list[str], i: int):
+    if tok[i] == "any":
+        return ipaddress.ip_network("0.0.0.0/0"), i + 1
+    if tok[i] == "host":
+        return ipaddress.ip_network(f"{tok[i + 1]}/32"), i + 2
+    mask = ipaddress.IPv4Address(int(ipaddress.IPv4Address(tok[i + 1])) ^ 0xFFFFFFFF)
+    return ipaddress.ip_network(f"{tok[i]}/{mask}", strict=False), i + 2
+
+
+def parse_ace(line: str) -> dict | None:
+    """Parse 'permit tcp SRC DST [eq PORT]' into networks, so any valid spelling is understood."""
+    t = line.lower().split()
+    try:
+        if len(t) < 4 or t[0] not in ("permit", "deny") or t[1] not in ("tcp", "udp", "ip", "icmp"):
+            return None
+        src, i = _net(t, 2)
+        dst, i = _net(t, i)
+        port = None
+        if i < len(t) and t[i] == "eq":
+            port = int(t[i + 1]) if t[i + 1].isdigit() else PORT_NAMES[t[i + 1]]
+        return {"verb": t[0], "proto": t[1], "src": src, "dst": dst, "port": port}
+    except (ValueError, KeyError, IndexError):
+        return None
+
+
+def ace_matches(ace: dict, i: Intent) -> bool:
+    return (ace["verb"] == ("permit" if i.action == "allow" else "deny") and ace["proto"] == i.protocol
+            and ace["src"] == ipaddress.ip_network(resolve(i.source)) and ace["dst"] == ipaddress.ip_network(resolve(i.destination))
+            and ace["port"] == i.port)

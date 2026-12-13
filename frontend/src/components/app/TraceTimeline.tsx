@@ -9,6 +9,7 @@ function summary(e: TraceEvent): string {
   if (e.step === "classifier") return `${String(p.intent_type)} (${String(p.confidence)})`;
   if (e.step === "verification") return p.skipped ? "skipped" : `attempt ${String(p.attempt)}: ${e.status === "ok" ? "passed" : "failed"}`;
   if (e.step === "outcome") return String(p.result);
+  if (e.step === "status") return String(p.message);
   if (e.step === "agent_proposal") return `proposes ${String(p.tool)} on ${String(p.device)}`;
   if (e.step === "risk") return `${String(p.level)} (${String(p.score)})`;
   if (e.step === "intent") return e.status === "ok" ? `${String(p.action)} ${String(p.protocol)}/${String(p.port)} on ${String(p.target_device)}` : String(p.error);

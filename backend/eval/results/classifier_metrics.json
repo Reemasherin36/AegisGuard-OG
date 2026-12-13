@@ -1,31 +1,33 @@
 {
-  "n_train": 210,
-  "n_test": 70,
+  "n_train": 222,
+  "n_test": 74,
   "labels": [
     "allow_traffic",
     "deny_traffic",
     "out_of_scope"
   ],
-  "accuracy": 0.971,
+  "accuracy": 1.0,
   "confusion_matrix": [
     [
-      30,
+      33,
       0,
       0
     ],
     [
       0,
-      30,
+      31,
       0
     ],
     [
-      2,
       0,
-      8
+      0,
+      10
     ]
   ],
   "sources": {
-    "seed": 280
+    "seed": 280,
+    "darkknight25__Networking_Commands_Dataset": 8,
+    "Smarneh__NIT": 8
   },
   "note": "Trained mostly on templated seed data unless dataset rows were added; accuracy on templates is optimistic."
 }

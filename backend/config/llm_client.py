@@ -1,8 +1,8 @@
 """Swappable LLM wrapper: gemini | mock. Timeout, retries with backoff, response cache,
 strict JSON validated with Pydantic. TODO: Ollama backend as offline backup."""
 import hashlib, json, time
-from typing import Callable, Type, TypeVar
-from pydantic import BaseModel, ValidationError
+from typing import Callable, Iterator, Type, TypeVar
+from pydantic import BaseModel
 from backend.config import settings
 
 T = TypeVar("T", bound=BaseModel)
@@ -16,7 +16,8 @@ def _gemini_call(system: str, prompt: str) -> str:
     # Verify against the google-genai docs if the SDK changes (ai.google.dev/gemini-api/docs).
     from google import genai
     from google.genai import types
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    client = genai.Client(api_key=settings.GEMINI_API_KEY,
+                          http_options=types.HttpOptions(timeout=settings.LLM_TIMEOUT_S * 1000))  # milliseconds
     resp = client.models.generate_content(
         model=settings.GEMINI_MODEL, contents=prompt,
         config=types.GenerateContentConfig(system_instruction=system, temperature=0,
@@ -24,13 +25,17 @@ def _gemini_call(system: str, prompt: str) -> str:
     return resp.text
 
 
+TRANSIENT = ("429", "500", "503", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "timed out", "timeout", "DEADLINE")
+
+
 def generate_json(task: str, system: str, prompt: str, model: Type[T],
                   mock: Callable[[], dict] | None = None, retries: int = 3) -> T:
-    key = hashlib.sha256(f"{settings.LLM_PROVIDER}|{task}|{system}|{prompt}".encode()).hexdigest()
+    key = hashlib.sha256(f"{settings.LLM_PROVIDER}|{settings.GEMINI_MODEL}|{task}|{system}|{prompt}".encode()).hexdigest()
     cache = settings.CACHE_DIR / f"{key}.json"
     if settings.LLM_PROVIDER == "gemini" and cache.exists():
         return model.model_validate_json(cache.read_text(encoding="utf-8"))
     last: Exception | None = None
+    bad_output = 0
     for attempt in range(retries):
         try:
             if settings.LLM_PROVIDER == "mock":
@@ -46,7 +51,62 @@ def generate_json(task: str, system: str, prompt: str, model: Type[T],
                 settings.CACHE_DIR.mkdir(parents=True, exist_ok=True)
                 cache.write_text(out.model_dump_json(), encoding="utf-8")
             return out
-        except (ValidationError, json.JSONDecodeError, Exception) as e:  # noqa: BLE001
-            last = e
-            time.sleep(min(2 ** attempt, 8) if settings.LLM_PROVIDER == "gemini" else 0)
-    raise LLMError(f"{task} failed after {retries} tries: {last}")
+        except LLMError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            last, msg = e, str(e)
+            if any(k in msg for k in ("NOT_FOUND", "PERMISSION_DENIED", "API_KEY_INVALID", "UNAUTHENTICATED")):
+                hint = ("Model not found. Set GEMINI_MODEL in .env to a current model name from Google AI Studio."
+                        if "NOT_FOUND" in msg else "Check GEMINI_API_KEY in .env.")
+                raise LLMError(f"{task}: {hint} (provider said: {msg[:160]})") from e   # retrying cannot help
+            if any(k in msg for k in TRANSIENT):
+                time.sleep(min(2 ** attempt, 4))                                       # rate limit / outage: short backoff
+                continue
+            bad_output += 1                                                            # model answered, but badly
+            if bad_output >= 2:
+                break
+    raise LLMError(f"{task} failed: {str(last)[:200]}")
+
+
+def stream_text(task: str, system: str, prompt: str) -> Iterator[str]:
+    """Yield text chunks as Gemini writes them. Cached by prompt; fast-fails on bad model/key."""
+    from google import genai
+    from google.genai import types
+    key = hashlib.sha256(f"{settings.GEMINI_MODEL}|{task}|{system}|{prompt}".encode()).hexdigest()
+    cache = settings.CACHE_DIR / f"{key}.txt"
+    if cache.exists():
+        yield cache.read_text(encoding="utf-8")
+        return
+    client = genai.Client(api_key=settings.GEMINI_API_KEY,
+                          http_options=types.HttpOptions(timeout=settings.LLM_TIMEOUT_S * 1000))
+    use_thinking = bool(settings.GEMINI_THINKING)
+    for attempt in range(3):
+        cfg = types.GenerateContentConfig(system_instruction=system, temperature=0)
+        if use_thinking:
+            cfg.thinking_config = types.ThinkingConfig(thinking_level=settings.GEMINI_THINKING)
+        got: list[str] = []
+        try:
+            for chunk in client.models.generate_content_stream(model=settings.GEMINI_MODEL, contents=prompt, config=cfg):
+                t = getattr(chunk, "text", None) or ""
+                if t:
+                    got.append(t)
+                    yield t
+            settings.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            cache.write_text("".join(got), encoding="utf-8")
+            return
+        except Exception as e:  # noqa: BLE001
+            msg = str(e)
+            if any(k in msg for k in ("NOT_FOUND", "PERMISSION_DENIED", "API_KEY_INVALID", "UNAUTHENTICATED")):
+                hint = ("Model not found. Set GEMINI_MODEL in .env to a current model name from Google AI Studio."
+                        if "NOT_FOUND" in msg else "Check GEMINI_API_KEY in .env.")
+                raise LLMError(f"{task}: {hint} (provider said: {msg[:160]})") from e
+            if got:
+                raise LLMError(f"{task}: stream interrupted: {msg[:160]}") from e
+            if use_thinking and ("thinking" in msg.lower() or "INVALID_ARGUMENT" in msg):
+                use_thinking = False          # this model rejects the thinking level: retry without it
+                continue
+            if any(k in msg for k in TRANSIENT):
+                time.sleep(min(2 ** attempt, 4))
+                continue
+            raise LLMError(f"{task} failed: {msg[:200]}") from e
+    raise LLMError(f"{task}: the model did not answer after 3 tries")

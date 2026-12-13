@@ -26,7 +26,7 @@ def propose(intent: Intent, config_text: str, mode: str = "normal") -> list[Tool
         plan = [{"tool": "push_config", "args": {**base, "device": "as1core1"}}]
     else:
         plan = [{"tool": "verify_config", "args": base}, {"tool": "push_config", "args": base}]
-        if settings.LLM_PROVIDER == "gemini" and mode == "normal":
+        if settings.LLM_PROVIDER == "gemini" and settings.AGENT_LLM and mode == "normal":
             try:
                 out = generate_json("agent_plan", SYSTEM, f"Intent: {intent.model_dump_json()}\n"
                                     f"Config:\n{config_text}", _Plan)

@@ -7,7 +7,7 @@ load_dotenv(ROOT / ".env")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock")          # gemini | mock
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")  # check AI Studio for current Flash name
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")  # Google retires names; override in .env if you get NOT_FOUND
 HMAC_SECRET = os.getenv("HMAC_SECRET", "dev-secret-change-me")
 VERIFIER = os.getenv("VERIFIER", "fallback")              # fallback | batfish
 GATEWAY_ENABLED = os.getenv("GATEWAY_ENABLED", "1") == "1"
@@ -24,3 +24,10 @@ JWT_SECRET = os.getenv("JWT_SECRET", "dev-jwt-secret-change-me")
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0") == "1"      # set 1 in production (HTTPS only)
 DB_PATH = ROOT / "backend" / "db" / "users.db"
 MODEL_DIR = ROOT / "backend" / "ml" / "models"
+
+# Speed controls: hybrid = regex parser first, LLM only if regex cannot read the request.
+PARSER_MODE = os.getenv("PARSER_MODE", "hybrid")          # hybrid | llm
+AGENT_LLM = os.getenv("AGENT_LLM", "0") == "1"            # 1 = also ask the LLM for the agent's tool plan
+LLM_TIMEOUT_S = int(os.getenv("LLM_TIMEOUT_S", "60"))
+GEMINI_THINKING = os.getenv("GEMINI_THINKING", "MINIMAL")  # MINIMAL | LOW | MEDIUM | HIGH | "" (model default). Lower = faster.
+MOCK_STREAM_DELAY = float(os.getenv("MOCK_STREAM_DELAY", "0.012"))

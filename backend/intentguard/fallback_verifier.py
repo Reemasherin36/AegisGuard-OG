@@ -1,13 +1,11 @@
 """Rule-based verifier with the same interface as the Batfish one. Signs a PASS attestation."""
-import re
 from backend.config import settings
 from backend.gateway import attestation
 from backend.gateway.hashing import config_hash
-from backend.intentguard.acl import expected_ace
+from backend.intentguard.acl import ace_matches, parse_ace, resolve
 from backend.schemas.models import Intent, VerificationResult, now_iso
 from backend.topology import store
 
-ACE = re.compile(r"^\s*(permit|deny)\s+(tcp|udp|ip|icmp)\s+\S.*$", re.I)
 
 
 def verify(device: str, config_text: str, intent: Intent | None = None) -> VerificationResult:
@@ -22,13 +20,17 @@ def verify(device: str, config_text: str, intent: Intent | None = None) -> Verif
     add("no_permit_any_any", "permit ip any any" not in low, "no blanket permit")
     add("no_telnet", "transport input telnet" not in low, "telnet disabled")
     aces = [l for l in config_text.splitlines() if l.strip().lower().startswith(("permit", "deny"))]
-    add("acl_syntax", bool(aces) and all(ACE.match(l) for l in aces), f"{len(aces)} rule line(s)")
-    add("no_unbounded_permit", all("eq" in l or l.strip().lower().startswith("deny") for l in aces),
+    parsed = [parse_ace(l) for l in aces]
+    add("acl_syntax", bool(aces) and all(p is not None for p in parsed), f"{len(aces)} rule line(s)")
+    add("no_unbounded_permit", all(p is None or p["verb"] == "deny" or p["port"] is not None for p in parsed),
         "every permit names a port")
     if intent is not None:
-        exp = expected_ace(intent)
-        add("matches_intent", any(l.strip().lower() == exp.lower() for l in aces),
-            f"expected: {exp}")
+        good = [p for p in parsed if p is not None]
+        add("matches_intent", any(ace_matches(p, intent) for p in good),
+            f"needs a {'permit' if intent.action == 'allow' else 'deny'} {intent.protocol} rule from "
+            f"{resolve(intent.source)} to {resolve(intent.destination)} on port {intent.port}")
+        add("no_extra_permits", all(ace_matches(p, intent) for p in good if p["verb"] == "permit"),
+            "least privilege: no permit beyond the intent")
     errors = [f"{c['name']}: {c['detail']}" for c in checks if not c["passed"]]
     passed = not errors
     ts = now_iso()

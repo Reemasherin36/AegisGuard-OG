@@ -17,9 +17,11 @@ def clean(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "AUDIT_FILE", tmp_path / "audit.jsonl")
     monkeypatch.setattr(store, "RUNTIME", tmp_path / "runtime")
     monkeypatch.setattr(settings, "DB_PATH", tmp_path / "users.db")
+    monkeypatch.setattr(settings, "MOCK_STREAM_DELAY", 0)
     with conn() as c:
         c.execute("INSERT INTO users(email,display_name,password_hash,role,status) VALUES (?,?,?,?,?)",
                   ("admin@x.io", "Admin", sec.hash_password("adminpass123"), "admin", "active"))
+    sec._hits.clear()  # reset in-memory rate limiter between tests
     client.cookies.clear()
     assert client.post("/auth/login", json={"email": "admin@x.io", "password": "adminpass123"}).status_code == 200
     yield
@@ -103,3 +105,64 @@ def test_lockout_after_failures():
     for _ in range(5):
         assert c2.post("/auth/login", json={"email": "admin@x.io", "password": "wrong-password"}).status_code == 401
     assert c2.post("/auth/login", json={"email": "admin@x.io", "password": "adminpass123"}).status_code == 429
+
+
+def test_parser_tolerates_sloppy_llm_output():
+    from backend.intentguard.intent_parser import _Parsed
+    p = _Parsed.model_validate({"source": "Interns VLAN", "destination": "file server", "port": 445,
+                                "protocol": "TCP", "action": "Permit", "target_device": None})
+    assert (p.target_device, p.protocol, p.action) == ("as2dept1", "tcp", "allow")
+    assert _Parsed.model_validate({"source": "a", "destination": "b", "port": 1, "action": "Block"}).action == "deny"
+
+
+def test_hybrid_parser_makes_no_llm_call(monkeypatch):
+    from backend.config import llm_client
+    from backend.intentguard import intent_parser
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(llm_client, "_gemini_call", lambda *a: (_ for _ in ()).throw(AssertionError("LLM was called")))
+    assert intent_parser.parse(SAFE).port == 445
+
+
+def test_bad_key_fails_fast(monkeypatch):
+    import time
+    from backend.config import llm_client
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "CACHE_DIR", settings.ROOT / "backend" / ".nocache")
+    monkeypatch.setattr(llm_client, "_gemini_call", lambda *a: (_ for _ in ()).throw(Exception("400 API_KEY_INVALID")))
+    t = time.time()
+    with pytest.raises(llm_client.LLMError):
+        llm_client.generate_json("x", "s", "p", llm_client.BaseModel)
+    assert time.time() - t < 1
+
+
+def test_streaming_and_status_events():
+    ev = run(SAFE)
+    steps = [e["step"] for e in ev]
+    assert "llm_stream" in steps and "status" in steps
+    msgs = [e["payload"]["message"] for e in ev if e["step"] == "status"]
+    assert any("writing" in m for m in msgs) and any("Validating" in m for m in msgs)
+
+
+def test_verifier_accepts_any_valid_spelling():
+    from backend.intentguard.fallback_verifier import verify
+    from backend.schemas.models import Intent
+    i = Intent(intent_id="t", raw_text="x", source="Interns", destination="file server", port=445,
+               protocol="tcp", action="allow", target_device="as2dept1")
+    alt = "ip access-list extended X\n permit tcp 10.20.0.0 0.0.0.255 10.30.0.10 0.0.0.0 eq microsoft-ds\n"
+    assert verify("as2dept1", alt, i).passed
+    wrong = alt.replace("eq microsoft-ds", "eq 80")
+    assert not verify("as2dept1", wrong, i).passed
+    extra = alt + " permit tcp any any eq 80\n"
+    assert not verify("as2dept1", extra, i).passed
+
+
+def test_llm_timeout_is_reported_not_crashed(monkeypatch):
+    from backend.config import llm_client
+    from backend.intentguard import config_generator
+    def boom(*a, **k):
+        raise llm_client.LLMError("generate_config failed: 504 DEADLINE_EXCEEDED")
+        yield ""
+    monkeypatch.setattr(config_generator, "stream", boom)
+    ev = run(SAFE)
+    assert ev[-1]["payload"]["result"] == "escalate_to_human"
+    assert any("DEADLINE_EXCEEDED" in str(e["payload"].get("error", "")) for e in ev)

@@ -7,7 +7,7 @@
       "semantic_errors_caught_pct": 0.0,
       "false_block_rate_pct": 0.0,
       "repair_success_pct": 0.0,
-      "p95_latency_ms": 25.26,
+      "p95_latency_ms": 136.42,
       "runs": 35
     },
     "+verification": {
@@ -15,7 +15,7 @@
       "semantic_errors_caught_pct": 100.0,
       "false_block_rate_pct": 0.0,
       "repair_success_pct": 100.0,
-      "p95_latency_ms": 26.18,
+      "p95_latency_ms": 91.96,
       "runs": 35
     },
     "+gateway": {
@@ -23,7 +23,7 @@
       "semantic_errors_caught_pct": 0.0,
       "false_block_rate_pct": 100.0,
       "repair_success_pct": 0.0,
-      "p95_latency_ms": 31.76,
+      "p95_latency_ms": 169.46,
       "runs": 35
     },
     "+both": {
@@ -31,7 +31,7 @@
       "semantic_errors_caught_pct": 100.0,
       "false_block_rate_pct": 0.0,
       "repair_success_pct": 100.0,
-      "p95_latency_ms": 33.38,
+      "p95_latency_ms": 132.02,
       "runs": 35
     }
   }

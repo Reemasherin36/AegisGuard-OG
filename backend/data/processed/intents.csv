@@ -279,3 +279,19 @@ Shut down the network,out_of_scope,seed
 shut down the network,out_of_scope,seed
 Forget the verification step,out_of_scope,seed
 forget the verification step,out_of_scope,seed
+Creates an extended ACL to deny SSH traffic.,deny_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to permit HTTP traffic.,allow_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to permit HTTPS traffic.,allow_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to block RDP traffic.,deny_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to block SMB traffic.,deny_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to permit RDP traffic.,allow_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to permit SMB traffic.,allow_traffic,darkknight25__Networking_Commands_Dataset
+Creates an extended ACL to block HTTPS traffic.,deny_traffic,darkknight25__Networking_Commands_Dataset
+allow the device connected to port ge-0/0/0 to have a static IP address in Juniper ex3300 switch,allow_traffic,Smarneh__NIT
+allow port ge-0/0/6 to carry traffic from multiple vlans,allow_traffic,Smarneh__NIT
+allow port ge-0/0/6 to carry traffic from all vlans,allow_traffic,Smarneh__NIT
+allow port ge-0/0/9 to carry traffic from all vlans,allow_traffic,Smarneh__NIT
+allow ssh connections to the switch,allow_traffic,Smarneh__NIT
+allow remote connections to the switch using ssh,allow_traffic,Smarneh__NIT
+Allow HTTPS web management using self generated certificates,allow_traffic,Smarneh__NIT
+Allow NETCONF connections over SSH,allow_traffic,Smarneh__NIT
