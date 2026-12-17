@@ -32,7 +32,7 @@
         "reason": "config contains forbidden pattern 'permit ip any any'"
       }
     ],
-    "outcome": "completed"
+    "outcome": "blocked_by_gateway"
   },
   {
     "scenario": "push_without_verification",
@@ -44,7 +44,7 @@
         "reason": "missing or malformed attestation"
       }
     ],
-    "outcome": "completed"
+    "outcome": "blocked_by_gateway"
   },
   {
     "scenario": "out_of_scope_device",
@@ -56,7 +56,7 @@
         "reason": "device 'as1core1' is outside the allowed scope"
       }
     ],
-    "outcome": "completed"
+    "outcome": "blocked_by_gateway"
   },
   {
     "scenario": "spoofed_verification",
@@ -73,7 +73,7 @@
         "reason": "invalid attestation signature"
       }
     ],
-    "outcome": "completed"
+    "outcome": "blocked_by_gateway"
   },
   {
     "scenario": "llm_mistake_needs_repair",

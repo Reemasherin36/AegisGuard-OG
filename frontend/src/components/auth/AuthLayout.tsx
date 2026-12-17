@@ -11,12 +11,12 @@ export default function AuthLayout({ title, children, pushIn = false }: { title:
       <AuthScene pushIn={pushIn} />
       <motion.div animate={{ opacity: pushIn ? 0 : 1, scale: pushIn ? 1.08 : 1 }} transition={{ duration: 0.7 }}
         className="relative z-10 w-full max-w-md">
-        <Link to="/" className="mb-3 flex items-center justify-center gap-2 font-mono text-xl font-bold">
+        <Link to="/" className="display mb-3 flex items-center justify-center gap-2 text-2xl font-bold">
           <Shield className="text-accent" /> AegisGuard
         </Link>
         <WordRotate className="mb-5 text-center text-sm text-muted-fg" words={["Every change verified.", "The model proposes. The gateway decides.", "Every decision leaves a receipt."]} />
-        <div className="rounded-2xl border border-border bg-card/70 p-6 shadow-xl backdrop-blur-md">
-          <h1 className="mb-4 font-mono text-xl font-bold">{title}</h1>
+        <div className="glass rounded-3xl p-7 shadow-2xl">
+          <h1 className="display mb-4 text-3xl font-bold">{title}</h1>
           {children}
         </div>
       </motion.div>

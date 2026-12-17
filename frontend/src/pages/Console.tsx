@@ -31,6 +31,7 @@ const OUTCOME: Record<string, string> = {
   rejected_out_of_scope: "Rejected: the request is outside what AegisGuard handles.",
   escalate_to_human: "Escalated to a human: the change could not be verified automatically.",
   rejected_by_admin: "Rejected by an administrator.",
+  blocked_by_gateway: "Blocked by the AegisAgent gateway. The unsafe action was stopped and nothing was applied.",
 };
 
 export default function Console() {

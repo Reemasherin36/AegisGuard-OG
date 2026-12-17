@@ -68,45 +68,52 @@ def generate_json(task: str, system: str, prompt: str, model: Type[T],
     raise LLMError(f"{task} failed: {str(last)[:200]}")
 
 
-def stream_text(task: str, system: str, prompt: str) -> Iterator[str]:
+def stream_text(task: str, system: str, prompt: str, model: str | None = None, thinking: str | None = None) -> Iterator[str]:
     """Yield text chunks as Gemini writes them. Cached by prompt; fast-fails on bad model/key."""
     from google import genai
     from google.genai import types
-    key = hashlib.sha256(f"{settings.GEMINI_MODEL}|{task}|{system}|{prompt}".encode()).hexdigest()
+    model = model or settings.GEMINI_MODEL
+    level = settings.GEMINI_THINKING if thinking is None else thinking
+    key = hashlib.sha256(f"{model}|{level}|{task}|{system}|{prompt}".encode()).hexdigest()
     cache = settings.CACHE_DIR / f"{key}.txt"
     if cache.exists():
         yield cache.read_text(encoding="utf-8")
         return
     client = genai.Client(api_key=settings.GEMINI_API_KEY,
                           http_options=types.HttpOptions(timeout=settings.LLM_TIMEOUT_S * 1000))
-    use_thinking = bool(settings.GEMINI_THINKING)
-    for attempt in range(3):
+    ladder: list[str | None] = [lv for lv in dict.fromkeys([level, "LOW"]) if lv] + [None]
+    li = 0                      # thinking ladder: configured level -> LOW -> model default
+    last_msg = ""
+    for attempt in range(6):
         cfg = types.GenerateContentConfig(system_instruction=system, temperature=0)
-        if use_thinking:
-            cfg.thinking_config = types.ThinkingConfig(thinking_level=settings.GEMINI_THINKING)
+        if ladder[li]:
+            cfg.thinking_config = types.ThinkingConfig(thinking_level=ladder[li])
         got: list[str] = []
         try:
-            for chunk in client.models.generate_content_stream(model=settings.GEMINI_MODEL, contents=prompt, config=cfg):
+            for chunk in client.models.generate_content_stream(model=model, contents=prompt, config=cfg):
                 t = getattr(chunk, "text", None) or ""
                 if t:
                     got.append(t)
                     yield t
+            if not got:
+                last_msg = "the model returned no text (empty answer)"
+                continue
             settings.CACHE_DIR.mkdir(parents=True, exist_ok=True)
             cache.write_text("".join(got), encoding="utf-8")
             return
         except Exception as e:  # noqa: BLE001
-            msg = str(e)
+            msg = last_msg = str(e)
             if any(k in msg for k in ("NOT_FOUND", "PERMISSION_DENIED", "API_KEY_INVALID", "UNAUTHENTICATED")):
                 hint = ("Model not found. Set GEMINI_MODEL in .env to a current model name from Google AI Studio."
                         if "NOT_FOUND" in msg else "Check GEMINI_API_KEY in .env.")
                 raise LLMError(f"{task}: {hint} (provider said: {msg[:160]})") from e
             if got:
                 raise LLMError(f"{task}: stream interrupted: {msg[:160]}") from e
-            if use_thinking and ("thinking" in msg.lower() or "INVALID_ARGUMENT" in msg):
-                use_thinking = False          # this model rejects the thinking level: retry without it
+            if li < len(ladder) - 1 and ("thinking" in msg.lower() or "INVALID_ARGUMENT" in msg):
+                li += 1                       # this model rejects that thinking level: try the next one
                 continue
             if any(k in msg for k in TRANSIENT):
                 time.sleep(min(2 ** attempt, 4))
                 continue
             raise LLMError(f"{task} failed: {msg[:200]}") from e
-    raise LLMError(f"{task}: the model did not answer after 3 tries")
+    raise LLMError(f"{task}: no answer after retries. Last problem: {last_msg[:220]}")

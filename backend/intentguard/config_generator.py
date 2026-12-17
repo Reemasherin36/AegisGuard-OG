@@ -7,7 +7,9 @@ from backend.schemas.models import Intent
 
 SYSTEM = ("You are a careful network engineer writing Cisco IOS configuration. Output ONLY configuration lines: "
           "no markdown, no code fences, no commentary. Use wildcard masks (not subnet masks) and 'host A.B.C.D' for a single "
-          "address. Never use 'permit ip any any'. Follow least privilege: one rule that does exactly what is asked.")
+          "address. Follow least privilege: output the ACL header line and exactly ONE rule line that does exactly what is asked. "
+          "For a deny request output ONLY the deny line: do NOT add 'permit ip any any' or any other permit line, because another "
+          "policy handles all other traffic. No comment lines (!), no remark lines, no 'exit', no explanations.")
 
 
 def _prompt(i: Intent, context: list[str], errors: list[str] | None) -> str:
@@ -22,13 +24,19 @@ def _prompt(i: Intent, context: list[str], errors: list[str] | None) -> str:
 
 def clean(text: str) -> str:
     text = re.sub(r"```[a-zA-Z]*", "", text).replace("```", "")
-    return "\n".join(l.rstrip() for l in text.strip().splitlines()) + "\n"
+    lines = [l.rstrip() for l in text.strip().splitlines() if not l.strip().lower().startswith(("!", "remark", "exit", "end"))]
+    return "\n".join(lines) + "\n"
 
 
 def stream(intent: Intent, context: list[str], errors: list[str] | None = None,
            inject_mistake: bool = False, attempt: int = 0) -> Iterator[str]:
     if settings.LLM_PROVIDER == "gemini":
-        yield from llm_client.stream_text("generate_config", SYSTEM, _prompt(intent, context, errors))
+        if errors and settings.GEMINI_REPAIR_MODEL:     # repairs: stronger model, deeper thinking
+            yield from llm_client.stream_text("repair_config", SYSTEM, _prompt(intent, context, errors),
+                                              model=settings.GEMINI_REPAIR_MODEL,
+                                              thinking=settings.GEMINI_REPAIR_THINKING or None)
+        else:
+            yield from llm_client.stream_text("generate_config", SYSTEM, _prompt(intent, context, errors))
         return
     text = build_snippet(intent, intent.port + 1 if (inject_mistake and attempt == 0) else None)
     for k in range(0, len(text), 4):          # imitate a streaming model so the UI can be tested offline

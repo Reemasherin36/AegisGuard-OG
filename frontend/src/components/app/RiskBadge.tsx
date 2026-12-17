@@ -1,5 +1,5 @@
 const color: Record<string, string> = {
-  low: "text-accent border-accent", medium: "text-yellow-500 border-yellow-500", high: "text-danger border-danger",
+  low: "text-accent border-accent", medium: "text-warn border-warn", high: "text-danger border-danger",
 };
 export default function RiskBadge({ level, score }: { level: string; score: number }) {
   return (

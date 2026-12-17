@@ -16,6 +16,16 @@ def _ev(step, status, **payload) -> TraceEvent:
     return TraceEvent(step=step, status=status, payload=payload)
 
 
+def _agent_outcome(gen: Iterator[TraceEvent], run_id: str, done: str) -> Iterator[TraceEvent]:
+    """Pass events through; finish with 'blocked_by_gateway' if the gateway denied anything, else `done`."""
+    blocked = False
+    for ev in gen:
+        yield ev
+        if ev.step == "gateway" and ev.payload.get("decision") == "DENY":
+            blocked = True
+    yield _ev("outcome", "fail", result="blocked_by_gateway", run_id=run_id) if blocked else _ev("outcome", "ok", result=done, run_id=run_id)
+
+
 def _agent_phase(intent: Intent, cfg: str, att: dict | None, mode: str) -> Iterator[TraceEvent]:
     for call in llm_agent.propose(intent, cfg, mode):
         if call.tool == "push_config":
@@ -81,8 +91,7 @@ def _run(text: str, agent_mode: str = "normal", inject_mistake: bool = False) ->
         yield _ev("outcome", "info", result="pending_approval", run_id=run_id)
         return
     yield _ev("status", "info", message="The gateway is reviewing the agent's tool calls…")
-    yield from _agent_phase(intent, cfg, att, agent_mode)
-    yield _ev("outcome", "ok", result="completed", run_id=run_id)
+    yield from _agent_outcome(_agent_phase(intent, cfg, att, agent_mode), run_id, "completed")
 
 
 def _approve(run_id: str, approved: bool) -> Iterator[TraceEvent]:
@@ -93,8 +102,7 @@ def _approve(run_id: str, approved: bool) -> Iterator[TraceEvent]:
     if not approved:
         yield _ev("outcome", "fail", result="rejected_by_admin", run_id=run_id)
         return
-    yield from _agent_phase(job["intent"], job["cfg"], job["att"], job["mode"])
-    yield _ev("outcome", "ok", result="completed_after_approval", run_id=run_id)
+    yield from _agent_outcome(_agent_phase(job["intent"], job["cfg"], job["att"], job["mode"]), run_id, "completed_after_approval")
 
 
 def _safely(gen: Iterator[TraceEvent]) -> Iterator[TraceEvent]:

@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Obsidian & Ember: warm black, bone text, chartreuse = verified/allow, ember = denied/danger */
+:root {
+  --bg: #f3eee5; --fg: #17140f; --card: #fbf8f2; --muted: #e8e1d3; --muted-fg: #6b6358;
+  --border: #d9d1c3; --accent: #4a6300; --on-accent: #f7f5ec; --danger: #c8391b; --warn: #a56a00;
+}
+.dark {
+  --bg: #0b0a09; --fg: #f2ece2; --card: #151311; --muted: #1f1c19; --muted-fg: #a39a8e;
+  --border: #2d2823; --accent: #d4ff3a; --on-accent: #12140a; --danger: #ff5c3a; --warn: #ffb020;
+}
+@theme inline {
+  --color-background: var(--bg); --color-foreground: var(--fg); --color-card: var(--card);
+  --color-muted: var(--muted); --color-muted-fg: var(--muted-fg); --color-border: var(--border);
+  --color-accent: var(--accent); --color-on-accent: var(--on-accent); --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Geist", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+}
+.glass { background: color-mix(in srgb, var(--card) 68%, transparent); backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%); border: 1px solid color-mix(in srgb, var(--border) 85%, transparent); }
+.display { font-family: var(--font-display); letter-spacing: -0.03em; }
+@keyframes pulse-dot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(1.5); } }
+.pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+html { background: var(--bg); color: var(--fg); font-family: var(--font-sans); scroll-behavior: auto; }
+::selection { background: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Magic UI keyframes (from the magicui registry definitions) */
+@theme inline {
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+  --animate-gradient: gradient 8s linear infinite;
+}
+@keyframes shimmer-slide { to { transform: translate(calc(100cqw - 100%), 0); } }
+@keyframes spin-around { 0% { transform: translateZ(0) rotate(0); } 15%, 35% { transform: translateZ(0) rotate(90deg); } 65%, 85% { transform: translateZ(0) rotate(270deg); } 100% { transform: translateZ(0) rotate(360deg); } }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(calc(-100% - var(--gap))); } }
+@keyframes marquee-vertical { from { transform: translateY(0); } to { transform: translateY(calc(-100% - var(--gap))); } }
+@keyframes gradient { to { background-position: var(--bg-size, 300%) 0; } }
